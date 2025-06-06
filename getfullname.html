@@ -1,0 +1,30 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Get Full Name</title>
+</head>
+
+<body>
+  <label for="fn">First Name:</label><input type="text" id="fn">
+ <label for="ln">Last Name:</label> <input type="text" id="ln">
+  <button onclick="Join()">Get FullName</button>
+  <p id="fullname"></p>
+  <script>
+
+    function Join() {
+      var fn = document.getElementById("fn").value;
+      var ln = document.getElementById("ln").value;
+      var fullname = document.getElementById("fullname");
+      // var full = Number(fn) + Number(ln);
+      var full = fn + ln;
+      fullname.textContent = full;
+      
+    }
+  </script>
+</body>
+
+</html>
