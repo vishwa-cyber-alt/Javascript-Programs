@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code Quiz: Python, Java, .NET</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root { --brand: #2a6f6b; --brand-soft: #e3f0ee; }
+    [data-bs-theme="dark"] { --brand: #6fc4bd; --brand-soft: #16302d; }
+    body { min-height: 100vh; background: var(--bs-tertiary-bg); }
+    .quiz-card { max-width: 760px; margin: 0 auto; }
+    .btn-brand { background: var(--brand); border-color: var(--brand); color: #fff; }
+    [data-bs-theme="dark"] .btn-brand { color: #0b1d1b; }
+    .btn-brand:hover { filter: brightness(1.08); color: #fff; }
+    .subject-btn { text-align: left; border: 2px solid var(--bs-border-color); border-radius: .75rem; padding: 1.1rem 1.25rem; background: var(--bs-body-bg); transition: border-color .15s, background .15s; }
+    .subject-btn:hover, .subject-btn:focus-visible { border-color: var(--brand); background: var(--brand-soft); }
+    .subject-btn i { font-size: 1.6rem; color: var(--brand); }
+    .progress-bar { background: var(--brand); }
+    .option { cursor: pointer; border-radius: .5rem !important; margin-bottom: .5rem; border: 2px solid var(--bs-border-color); }
+    .option:hover { background: var(--brand-soft); }
+    .option.selected { border-color: var(--brand); background: var(--brand-soft); font-weight: 600; }
+    .option.correct { border-color: var(--bs-success); background: var(--bs-success-bg-subtle); }
+    .option.wrong { border-color: var(--bs-danger); background: var(--bs-danger-bg-subtle); }
+    .timer { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+    .timer.low { animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .5; } }
+    @media (prefers-reduced-motion: reduce) { .timer.low { animation: none; } }
+    .qtext { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<div class="container py-4 py-md-5">
+  <div class="quiz-card">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h1 class="h4 mb-0"><i class="bi bi-braces-asterisk me-2"></i>Code Quiz</h1>
+      <button class="btn btn-sm btn-outline-secondary" id="themeBtn" aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button>
+    </div>
+
+    <!-- Start screen -->
+    <section id="startScreen" class="card shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h5">Choose a subject</h2>
+        <p class="text-body-secondary">10 questions, 5 minutes. The quiz submits itself when time runs out.</p>
+        <div class="d-grid gap-3" id="subjectList"></div>
+      </div>
+    </section>
+
+    <!-- Quiz screen -->
+    <section id="quizScreen" class="card shadow-sm d-none">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="badge text-bg-secondary" id="subjectBadge"></span>
+          <span class="badge text-bg-primary timer" id="timer"><i class="bi bi-stopwatch me-1"></i><span id="timeText">5:00</span></span>
+        </div>
+        <div class="progress mb-3" style="height:8px" role="progressbar" aria-label="Quiz progress">
+          <div class="progress-bar" id="progressBar" style="width:0%"></div>
+        </div>
+        <p class="text-body-secondary small mb-1" id="qCounter"></p>
+        <h2 class="h5 mb-3 qtext" id="qText"></h2>
+        <div id="options" role="radiogroup"></div>
+        <div class="d-flex justify-content-between mt-4">
+          <button class="btn btn-outline-secondary" id="prevBtn"><i class="bi bi-arrow-left me-1"></i>Previous</button>
+          <div>
+            <button class="btn btn-brand" id="nextBtn">Next<i class="bi bi-arrow-right ms-1"></i></button>
+            <button class="btn btn-success d-none" id="submitBtn">Submit quiz</button>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mt-4" id="navDots" aria-label="Question navigator"></div>
+      </div>
+    </section>
+
+    <!-- Result screen -->
+    <section id="resultScreen" class="d-none">
+      <div class="card shadow-sm mb-3">
+        <div class="card-body p-4 text-center">
+          <p class="text-body-secondary mb-1" id="resultNote"></p>
+          <div class="display-4 fw-bold" id="scoreText"></div>
+          <p class="mb-3" id="scoreMsg"></p>
+          <div class="d-flex justify-content-center gap-2">
+            <button class="btn btn-brand" id="retryBtn"><i class="bi bi-arrow-repeat me-1"></i>Retry this subject</button>
+            <button class="btn btn-outline-secondary" id="homeBtn">Choose another subject</button>
+          </div>
+        </div>
+      </div>
+      <h2 class="h5 mb-3">Review your answers</h2>
+      <div id="review"></div>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+/* ---------- Question bank (first option listed is the correct one; options are shuffled at runtime) ---------- */
+const BANK = {
+  Python: { icon: "bi-filetype-py", desc: "Syntax, types, and built-ins", qs: [
+    ["Which keyword defines a function in Python?", "def", "func", "function", "define"],
+    ["What does type([]) return?", "<class 'list'>", "<class 'array'>", "<class 'tuple'>", "<class 'set'>"],
+    ["Which of these data types is immutable?", "tuple", "list", "dict", "set"],
+    ["What is the output of 2 ** 3?", "8", "6", "5", "9"],
+    ["Which symbol starts a single-line comment?", "#", "//", "--", "/*"],
+    ["What does the pip command do?", "Installs Python packages", "Runs a Python script", "Compiles Python to bytecode", "Formats Python code"],
+    ["What is the output of \"Hi\" * 2?", "HiHi", "Hi2", "Error", "Hi Hi"],
+    ["Which block handles exceptions?", "try / except", "try / catch", "do / rescue", "handle / error"],
+    ["What does [x * x for x in range(3)] produce?", "[0, 1, 4]", "[1, 4, 9]", "[0, 1, 2]", "[0, 2, 4]"],
+    ["How do you create an empty dictionary?", "{}", "[]", "()", "dict[]"]
+  ]},
+  Java: { icon: "bi-cup-hot", desc: "OOP, JVM, and core language", qs: [
+    ["What does JVM stand for?", "Java Virtual Machine", "Java Variable Method", "Joint Verification Module", "Java Verified Memory"],
+    ["Which signature is the entry point of a Java program?", "public static void main(String[] args)", "public void start()", "static int main()", "void run(String[] args)"],
+    ["Which of these is NOT a primitive type?", "String", "int", "boolean", "char"],
+    ["Which keyword is used to inherit from a class?", "extends", "implements", "inherits", "super"],
+    ["What is the default value of an int instance field?", "0", "null", "1", "undefined"],
+    ["Which collection does not allow duplicate elements?", "HashSet", "ArrayList", "LinkedList", "Vector"],
+    ["Which keyword is used to implement an interface?", "implements", "extends", "interface", "uses"],
+    ["How many bits does an int occupy in Java?", "32", "16", "64", "8"],
+    ["Which keyword prevents a method from being overridden?", "final", "static", "abstract", "private static"],
+    ["Which of these is a checked exception?", "IOException", "NullPointerException", "ArithmeticException", "IndexOutOfBoundsException"]
+  ]},
+  ".NET": { icon: "bi-windows", desc: "C#, CLR, and tooling", qs: [
+    ["Which language was created by Microsoft for .NET?", "C#", "Kotlin", "Swift", "Go"],
+    ["What does CLR stand for?", "Common Language Runtime", "Compiled Library Resource", "Core Logic Registry", "Common Library Router"],
+    ["What is the package manager for .NET?", "NuGet", "npm", "Maven", "pip"],
+    ["Which keyword declares a compile-time constant in C#?", "const", "final", "static final", "readonly var"],
+    ["What does LINQ stand for?", "Language Integrated Query", "Linked Item Query", "Library Indexed Queue", "Logical Inline Query"],
+    ["What is the file extension of a C# source file?", ".cs", ".cpp", ".net", ".csharp"],
+    ["Which type is the base class of all types in .NET?", "System.Object", "System.Base", "System.Root", "System.Type"],
+    ["Which keyword pauses an async method until a task completes?", "await", "wait", "yield", "defer"],
+    ["Which CLI command creates a new console app?", "dotnet new console", "dotnet create app", "dotnet init console", "dotnet start new"],
+    ["Which framework is used to build web apps and APIs in .NET?", "ASP.NET Core", "Django", "Spring Boot", "Express"]
+  ]}
+};
+const TIME_LIMIT = 300; // seconds
+
+/* ---------- State ---------- */
+let subject = null, questions = [], answers = [], current = 0, remaining = TIME_LIMIT, tick = null;
+
+const $ = id => document.getElementById(id);
+const show = id => ["startScreen", "quizScreen", "resultScreen"].forEach(s => $(s).classList.toggle("d-none", s !== id));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- Start screen ---------- */
+Object.entries(BANK).forEach(([name, d]) => {
+  const b = document.createElement("button");
+  b.className = "subject-btn d-flex align-items-center gap-3";
+  b.innerHTML = `<i class="bi ${d.icon}"></i><span><span class="d-block fw-semibold"></span><small class="text-body-secondary"></small></span>`;
+  b.querySelector(".fw-semibold").textContent = name;
+  b.querySelector("small").textContent = d.desc;
+  b.onclick = () => startQuiz(name);
+  $("subjectList").appendChild(b);
+});
+
+/* ---------- Quiz flow ---------- */
+function startQuiz(name) {
+  subject = name;
+  questions = BANK[name].qs.map(([q, ...opts]) => ({
+    q, options: shuffle(opts.map((t, i) => ({ t, correct: i === 0 })))
+  }));
+  answers = Array(questions.length).fill(null);
+  current = 0; remaining = TIME_LIMIT;
+  $("subjectBadge").textContent = name;
+  buildDots(); renderQuestion(); updateTimer(); show("quizScreen");
+  clearInterval(tick);
+  tick = setInterval(() => { remaining--; updateTimer(); if (remaining <= 0) finish(true); }, 1000);
+}
+
+function updateTimer() {
+  const m = Math.floor(remaining / 60), s = String(remaining % 60).padStart(2, "0");
+  $("timeText").textContent = `${m}:${s}`;
+  const low = remaining <= 60;
+  $("timer").classList.toggle("low", low);
+  $("timer").classList.toggle("text-bg-danger", low);
+  $("timer").classList.toggle("text-bg-primary", !low);
+}
+
+function buildDots() {
+  $("navDots").innerHTML = "";
+  questions.forEach((_, i) => {
+    const d = document.createElement("button");
+    d.className = "btn btn-sm btn-outline-secondary"; d.style.width = "2.2rem";
+    d.textContent = i + 1; d.setAttribute("aria-label", "Go to question " + (i + 1));
+    d.onclick = () => { current = i; renderQuestion(); };
+    $("navDots").appendChild(d);
+  });
+}
+
+function renderQuestion() {
+  const q = questions[current];
+  $("qCounter").textContent = `Question ${current + 1} of ${questions.length}`;
+  $("qText").textContent = q.q;
+  $("progressBar").style.width = ((current + 1) / questions.length * 100) + "%";
+  const box = $("options"); box.innerHTML = "";
+  q.options.forEach((o, i) => {
+    const el = document.createElement("div");
+    el.className = "option list-group-item p-3" + (answers[current] === i ? " selected" : "");
+    el.tabIndex = 0; el.setAttribute("role", "radio"); el.setAttribute("aria-checked", answers[current] === i);
+    el.textContent = o.t;
+    const pick = () => { answers[current] = i; renderQuestion(); };
+    el.onclick = pick;
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+    box.appendChild(el);
+  });
+  $("prevBtn").disabled = current === 0;
+  const last = current === questions.length - 1;
+  $("nextBtn").classList.toggle("d-none", last);
+  $("submitBtn").classList.toggle("d-none", !last);
+  [...$("navDots").children].forEach((d, i) => {
+    d.className = "btn btn-sm " + (i === current ? "btn-brand" : answers[i] !== null ? "btn-secondary" : "btn-outline-secondary");
+  });
+}
+
+$("prevBtn").onclick = () => { if (current > 0) { current--; renderQuestion(); } };
+$("nextBtn").onclick = () => { if (current < questions.length - 1) { current++; renderQuestion(); } };
+$("submitBtn").onclick = () => {
+  const left = answers.filter(a => a === null).length;
+  if (left && !confirm(`${left} question(s) unanswered. Submit anyway?`)) return;
+  finish(false);
+};
+
+/* ---------- Results ---------- */
+function finish(timedOut) {
+  clearInterval(tick);
+  const score = questions.reduce((n, q, i) => n + (answers[i] !== null && q.options[answers[i]].correct ? 1 : 0), 0);
+  const used = TIME_LIMIT - remaining, pct = score / questions.length * 100;
+  $("resultNote").textContent = timedOut ? "Time is up. Your answers were submitted." : `${subject} quiz finished in ${Math.floor(used / 60)}m ${used % 60}s`;
+  $("scoreText").textContent = `${score} / ${questions.length}`;
+  $("scoreMsg").textContent = pct >= 80 ? "Excellent work." : pct >= 50 ? "Good effort. Review the misses below." : "Keep practising. Review the answers below.";
+  const rev = $("review"); rev.innerHTML = "";
+  questions.forEach((q, i) => {
+    const card = document.createElement("div"); card.className = "card shadow-sm mb-3";
+    const body = document.createElement("div"); body.className = "card-body";
+    const h = document.createElement("h3"); h.className = "h6 qtext"; h.textContent = `${i + 1}. ${q.q}`;
+    body.appendChild(h);
+    q.options.forEach((o, j) => {
+      const el = document.createElement("div"); el.className = "option list-group-item p-2 px-3";
+      el.style.cursor = "default"; el.textContent = o.t;
+      if (o.correct) { el.classList.add("correct"); el.innerHTML += ' <i class="bi bi-check-circle-fill text-success float-end"></i>'; }
+      else if (answers[i] === j) { el.classList.add("wrong"); el.innerHTML += ' <i class="bi bi-x-circle-fill text-danger float-end"></i>'; }
+      body.appendChild(el);
+    });
+    if (answers[i] === null) { const n = document.createElement("small"); n.className = "text-body-secondary"; n.textContent = "Not answered"; body.appendChild(n); }
+    card.appendChild(body); rev.appendChild(card);
+  });
+  show("resultScreen"); window.scrollTo(0, 0);
+}
+
+$("retryBtn").onclick = () => startQuiz(subject);
+$("homeBtn").onclick = () => show("startScreen");
+
+/* ---------- Theme toggle ---------- */
+$("themeBtn").onclick = () => {
+  const h = document.documentElement, dark = h.dataset.bsTheme === "dark";
+  h.dataset.bsTheme = dark ? "light" : "dark";
+  $("themeBtn").innerHTML = `<i class="bi ${dark ? "bi-moon-stars" : "bi-sun"}"></i>`;
+};
+if (matchMedia("(prefers-color-scheme: dark)").matches) $("themeBtn").click();
+</script>
+</body>
+</html>
